@@ -20,6 +20,12 @@ class WarehouseTransferService
     /**
      * Validate and execute a multi-product warehouse transfer.
      *
+     * The form collects the quantity in kg for sold-by-weight ("barrel")
+     * products, but stock is held in barrels — see
+     * InvoiceService::toBarrelQuantity(). Every quantity is therefore converted
+     * to the stock base unit before it touches product_stocks, otherwise 25 kg
+     * would move 25 barrels.
+     *
      * @param array $data  [from_warehouse_id, to_warehouse_id, notes, items[]]
      * @return array  ['success' => bool, 'errors' => [], 'transfer' => WarehouseTransfer|null]
      */
@@ -33,7 +39,7 @@ class WarehouseTransferService
         $errors = [];
         foreach ($items as $i => $item) {
             $productStockId = $item['product_stock_id'] ?? null;
-            $qty            = (int) ($item['quantity'] ?? 0);
+            $qty            = (float) ($item['quantity'] ?? 0);
 
             if (!$productStockId || $qty < 1) {
                 $errors[] = "Row " . ($i + 1) . ": invalid product or quantity.";
@@ -49,20 +55,27 @@ class WarehouseTransferService
                 continue;
             }
 
-            if ($sourceStock->quantity < $qty) {
-                $name = $sourceStock->product?->name ?? 'Product';
-                $errors[] = "{$name}: requested {$qty}, available {$sourceStock->quantity}.";
-                continue;
-            }
+            $product     = $sourceStock->product;
+            $name        = $product?->name ?? 'Product';
+            $kgPerBarrel = $this->kgPerBarrel($product);
 
             // Weight based products move in whole barrels only — 25 kg per barrel
             // means 25/50/75 kg is fine, 30 kg (1.2 barrel) is not.
-            $kgPerBarrel = (float) ($sourceStock->product?->kg_per_barrel ?? 0);
-
             if ($kgPerBarrel > 0 && abs(fmod($qty, $kgPerBarrel)) > 0.0001) {
-                $name    = $sourceStock->product?->name ?? 'Product';
-                $barrels = round($qty / $kgPerBarrel, 2);
+                $barrels  = round($qty / $kgPerBarrel, 2);
                 $errors[] = "{$name}: {$qty} kg = {$barrels} barrel. Quantity must be a multiple of {$kgPerBarrel} kg (1 barrel).";
+                continue;
+            }
+
+            // Compare in the unit the stock row is actually stored in.
+            $stockQty = $this->toStockQuantity($product, $qty);
+
+            if ((float) $sourceStock->quantity + 0.0001 < $stockQty) {
+                $available = $kgPerBarrel > 0
+                    ? $this->trim((float) $sourceStock->quantity * $kgPerBarrel) . ' kg'
+                    : $this->trim((float) $sourceStock->quantity);
+                $requested = $kgPerBarrel > 0 ? $this->trim($qty) . ' kg' : $this->trim($qty);
+                $errors[]  = "{$name}: requested {$requested}, available {$available}.";
             }
         }
 
@@ -84,14 +97,17 @@ class WarehouseTransferService
 
             foreach ($items as $item) {
                 $productStockId = $item['product_stock_id'];
-                $qty            = (int) $item['quantity'];
+                $qty            = (float) $item['quantity'];
 
                 $sourceStock = ProductStock::where('id', $productStockId)
                     ->where('warehouse_id', $fromId)
                     ->first();
 
+                // kg (as entered) → barrels (as stocked) for weight based products.
+                $stockQty = $this->toStockQuantity($sourceStock->product, $qty);
+
                 // Deduct from source
-                $sourceStock->decrement('quantity', $qty);
+                $sourceStock->decrement('quantity', $stockQty);
 
                 // Add to destination (create stock row if it doesn't exist)
                 $destStock = ProductStock::firstOrCreate(
@@ -104,14 +120,15 @@ class WarehouseTransferService
                         'backorders_allowed'  => $sourceStock->backorders_allowed,
                     ]
                 );
-                $destStock->increment('quantity', $qty);
+                $destStock->increment('quantity', $stockQty);
 
-                // Save transfer item record
+                // Save transfer item record — kept in the stock base unit so it
+                // lines up with product_stocks and product_stock_histories.
                 WarehouseTransferItem::create([
                     'warehouse_transfer_id' => $transfer->id,
                     'product_id'            => $sourceStock->product_id,
                     'product_stock_id'      => $sourceStock->id,
-                    'quantity'              => $qty,
+                    'quantity'              => $stockQty,
                 ]);
 
                 // Stock history — source warehouse (OUT)
@@ -121,7 +138,7 @@ class WarehouseTransferService
                     $sourceStock->product_id,
                     WarehouseTransfer::class,
                     $transfer->id,
-                    $qty,
+                    $stockQty,
                     ProductStockHistory::TYPE_OUT,
                     ProductStockHistory::ACTION_FROM_TRANSFER_OUT,
                     false,
@@ -135,7 +152,7 @@ class WarehouseTransferService
                     $sourceStock->product_id,
                     WarehouseTransfer::class,
                     $transfer->id,
-                    $qty,
+                    $stockQty,
                     ProductStockHistory::TYPE_IN,
                     ProductStockHistory::ACTION_FROM_TRANSFER_IN,
                     false,
@@ -151,5 +168,39 @@ class WarehouseTransferService
             logger('Transfer error: ' . $th->getMessage());
             return ['success' => false, 'errors' => [$th->getMessage()], 'transfer' => null];
         }
+    }
+
+    /**
+     * Conversion factor for a sold-by-weight product, 0 when it has none.
+     * Always read from the product, never hardcoded.
+     */
+    private function kgPerBarrel($product): float
+    {
+        if (!$product || !$product->is_weight_based) {
+            return 0.0;
+        }
+
+        return max(0.0, (float) $product->kg_per_barrel);
+    }
+
+    /**
+     * Convert a transferred quantity into the unit product_stocks holds.
+     *
+     * Sold-by-weight products are entered in kg but stocked in barrels, so
+     * kg / kg_per_barrel. Everything else is already in the stock unit.
+     */
+    private function toStockQuantity($product, float $quantity): float
+    {
+        $factor = $this->kgPerBarrel($product);
+
+        return $factor > 0 ? round($quantity / $factor, 4) : $quantity;
+    }
+
+    /**
+     * Drop trailing zeros so error messages read "50 kg", not "50.0000 kg".
+     */
+    private function trim(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 4, '.', ''), '0'), '.');
     }
 }

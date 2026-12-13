@@ -130,6 +130,11 @@
 $(document).ready(function () {
     let rowIndex = 1;
 
+    // 12.5 → "12.5", 50.0000 → "50"
+    function trimQty(value) {
+        return parseFloat(Number(value).toFixed(4)).toString();
+    }
+
     // ── Add row ──────────────────────────────────────────────────────
     $('#addRow').on('click', function () {
         const row = `
@@ -204,10 +209,17 @@ $(document).ready(function () {
                     results.forEach(function (ps) {
                         const name  = ps.product?.name ?? '';
                         const sku   = ps.product?.sku ?? '';
-                        const avail = ps.quantity ?? 0;
+                        // Weight based products are stocked in barrels but transferred
+                        // in kg, so show and validate the availability in kg too.
+                        const kgPerBarrel = ps.product?.is_weight_based
+                            ? (parseFloat(ps.product?.kg_per_barrel) || 0)
+                            : 0;
+                        const stockQty  = parseFloat(ps.quantity) || 0;
+                        const avail     = kgPerBarrel > 0 ? stockQty * kgPerBarrel : stockQty;
+                        const availText = kgPerBarrel > 0 ? `${trimQty(avail)} kg` : trimQty(avail);
                         const item  = $('<div>')
                             .css({padding:'6px 12px', cursor:'pointer', fontSize:'.8rem', borderBottom:'1px solid #f5f5f5'})
-                            .html(`<strong>${name}</strong> <span class="text-muted">(${sku})</span> — <span class="text-success">Avail: ${avail}</span>`)
+                            .html(`<strong>${name}</strong> <span class="text-muted">(${sku})</span> — <span class="text-success">Avail: ${availText}</span>`)
                             .hover(function(){ $(this).css('background','#f0f4ff'); },
                                    function(){ $(this).css('background','#fff'); })
                             .on('mousedown', function (e) {
@@ -215,12 +227,9 @@ $(document).ready(function () {
                                 input.val(`${name} (${sku})`);
                                 input.closest('tr').find('.product-stock-id').val(ps.id);
                                 input.closest('tr').find('.available-qty')
-                                    .text(avail)
+                                    .text(availText)
                                     .removeClass('badge-secondary badge-danger')
                                     .addClass(avail > 0 ? 'badge-success' : 'badge-danger');
-                                // Weight based products are transferred in whole barrels,
-                                // so the kg entered must be a multiple of kg_per_barrel.
-                                const kgPerBarrel = parseFloat(ps.product?.kg_per_barrel) || 0;
                                 const qtyInput = input.closest('tr').find('.qty-input');
 
                                 qtyInput.attr('max', avail).data('kg-per-barrel', kgPerBarrel);
@@ -266,7 +275,7 @@ $(document).ready(function () {
         if (val < 1) {
             error = kgPerBarrel > 0 ? `Minimum ${kgPerBarrel} kg (1 barrel).` : 'Minimum 1.';
         } else if (!isNaN(max) && val > max) {
-            error = `Max available: ${max} kg.`;
+            error = kgPerBarrel > 0 ? `Max available: ${trimQty(max)} kg.` : `Max available: ${trimQty(max)}.`;
         } else if (kgPerBarrel > 0 && Math.abs(val % kgPerBarrel) > 0.0001) {
             // e.g. 30 kg with a 25 kg barrel = 1.2 barrel — not allowed.
             const lower = Math.floor(val / kgPerBarrel) * kgPerBarrel;
@@ -281,8 +290,8 @@ $(document).ready(function () {
         }
 
         if (kgPerBarrel > 0) {
-            const barrels = val / kgPerBarrel;
-            $hint.text(`= ${barrels} barrel (1 barrel = ${kgPerBarrel} kg)`);
+            const barrels = trimQty(val / kgPerBarrel);
+            $hint.text(`= ${barrels} barrel (1 barrel = ${trimQty(kgPerBarrel)} kg)`);
         }
         return true;
     }

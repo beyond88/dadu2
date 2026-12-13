@@ -20,7 +20,7 @@ use App\Http\Controllers\Admin\LcController;
 use App\Http\Controllers\Admin\DatabaseController;
 use App\Http\Controllers\Admin\Invoice\DraftInvoiceController;
 
-Route::prefix('admin')->as('admin.')->middleware(['auth', 'isInstalled'])->group(function () {
+Route::prefix('admin')->as('admin.')->middleware(['auth', 'isInstalled', 'page.password'])->group(function () {
     //................LOCATION
     //     Countries
     Route::resource('countries', Location\CountriesController::class);
@@ -29,7 +29,7 @@ Route::prefix('admin')->as('admin.')->middleware(['auth', 'isInstalled'])->group
     //     City
     Route::resource('cities', Location\CitiesController::class);
 });
-Route::namespace('Admin')->prefix('admin')->as('admin.')->middleware(['auth', 'isInstalled'])->group(function () {
+Route::namespace('Admin')->prefix('admin')->as('admin.')->middleware(['auth', 'isInstalled', 'page.password'])->group(function () {
 
 
     Route::get('set-lang', 'DashboardController@setLang')->name('set-lang');
@@ -302,6 +302,12 @@ Route::namespace('Admin')->prefix('admin')->as('admin.')->middleware(['auth', 'i
     // SYSTEM SETTINGS
     Route::get('system-settings', 'Settings\SystemSettingsController@edit')->name('system-settings.edit');
     Route::post('system-settings', 'Settings\SystemSettingsController@update')->name('system-settings.update');
+
+    // PAGE PASSWORD PROTECTION
+    Route::get('page-password-settings', 'Settings\PagePasswordSettingsController@pagePasswordSettings')->name('page-password-settings.edit');
+    Route::post('page-password-settings', 'Settings\PagePasswordSettingsController@updateProtectedPages')->name('page-password-settings.update');
+    Route::put('page-password-settings/password', 'Settings\PagePasswordSettingsController@updatePagePassword')->name('page-password-settings.password');
+    Route::post('page-access/unlock', 'PageAccessController@unlock')->middleware('throttle:10,1')->name('page-access.unlock');
 
     // PROFILE
     Route::get('profile', 'Administration\UsersController@profile')->name('user.profile');

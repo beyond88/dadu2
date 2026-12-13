@@ -1011,3 +1011,88 @@ if (!function_exists('stockHistoryActionBadge')) {
         return $label;
     }
 }
+
+if (!function_exists('trimQuantity')) {
+    /**
+     * Quantity as a plain number without trailing zeros — "50" not "50.0000",
+     * "12.5" not "12.5000". Stock columns are decimal(18,4), so the raw value
+     * is unreadable in a report table.
+     */
+    function trimQuantity($value): string
+    {
+        return rtrim(rtrim(number_format((float) $value, 4, '.', ''), '0'), '.') ?: '0';
+    }
+}
+
+if (!function_exists('stockQuantityDisplay')) {
+    /**
+     * Render a stock figure in the unit staff actually count in.
+     *
+     * Sold-by-weight products are stocked in barrels but bought, sold and
+     * transferred in kg (see WarehouseTransferService::toStockQuantity), so the
+     * stored barrel figure is converted back to kg with the barrel count kept as
+     * a sub-line. Everything else renders as-is with its weight unit.
+     *
+     * @param \App\Models\Product|null $product
+     * @param float|string|null $quantity  In the stock base unit (barrels for weight based products).
+     * @param bool $plain  Single line without markup, for table cells that get exported.
+     * @return string  HTML — already escaped, print with {!! !!}.
+     */
+    function stockQuantityDisplay($product, $quantity, $plain = false): string
+    {
+        $qty         = (float) $quantity;
+        $kgPerBarrel = ($product && $product->is_weight_based) ? (float) $product->kg_per_barrel : 0.0;
+
+        if ($kgPerBarrel > 0) {
+            $label   = $product->barrel_label ?: __('custom.barrels');
+            $kg      = trimQuantity($qty * $kgPerBarrel);
+            $barrels = trimQuantity($qty) . ' ' . $label;
+
+            if ($plain) {
+                return e($kg . ' kg (' . $barrels . ')');
+            }
+
+            return e($kg) . ' kg <small class="text-muted d-block">' . e($barrels) . '</small>';
+        }
+
+        $unit = optional(optional($product)->weight_unit)->name;
+
+        return e(trimQuantity($qty) . ($unit ? ' ' . $unit : ''));
+    }
+}
+
+if (!function_exists('pageAccessSessionManager')) {
+    /**
+     * Shared page-access session manager (create / validate / refresh tokens).
+     *
+     * @return \App\Services\PageAccess\PageAccessSessionManager
+     */
+    function pageAccessSessionManager()
+    {
+        return app(\App\Services\PageAccess\PageAccessSessionManager::class);
+    }
+}
+
+if (!function_exists('pageAccessTablesReady')) {
+    /**
+     * Page protection stays inert until its tables exist, so a deploy that
+     * lands ahead of the migration cannot take the admin panel down.
+     *
+     * @return bool
+     */
+    function pageAccessTablesReady()
+    {
+        static $ready = null;
+
+        if ($ready === null) {
+            try {
+                $ready = \Illuminate\Support\Facades\Schema::hasTable('page_access_settings')
+                    && \Illuminate\Support\Facades\Schema::hasTable('page_access_sessions');
+            } catch (\Throwable $e) {
+                $ready = false;
+            }
+        }
+
+        return $ready;
+    }
+}

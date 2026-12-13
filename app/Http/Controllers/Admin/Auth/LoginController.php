@@ -6,6 +6,7 @@ use App\Models\Customer;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class LoginController extends Controller
 {
@@ -27,12 +28,19 @@ class LoginController extends Controller
      */
     public function loginSubmit(Request $request)
     {
+        // The form posts `username` now, but older clients/bookmarks may still post `email`.
+        $request->merge(['username' => $request->input('username', $request->input('email'))]);
+
         $this->validate($request, [
-            'email' => 'required|email', 'password' => 'required',
+            'username' => 'required|string', 'password' => 'required',
         ]);
 
-        $credentials  = array('email' => $request->email, 'password' => $request->password);
-        if (auth()->attempt($credentials, $request->has('remember'))) {
+        $login = trim($request->username);
+        $remember = $request->has('remember');
+        $credentials = array('email' => $login, 'password' => $request->password);
+
+        if ($this->attemptByUsername($login, $request->password, $remember)
+            || auth()->attempt($credentials, $remember)) {
             // Admin user
             // if (auth()->user()->user_type == User::USER_TYPE_SYSTEM_ADMIN) {
             return  redirect()->route('admin.dashboard');
@@ -40,7 +48,7 @@ class LoginController extends Controller
 
             return redirect('/');
         }
-        elseif (auth()->guard('customer')->attempt($credentials, $request->has('remember'))) {
+        elseif (auth()->guard('customer')->attempt($credentials, $remember)) {
             // Customer user
             if(auth()->guard('customer')->user()->is_verified == Customer::STATUS_VERIFIED && auth()->guard('customer')->user()->status == Customer::STATUS_ACTIVE) {
                 return  redirect()->route('customer.dashboard');
@@ -51,10 +59,36 @@ class LoginController extends Controller
             }
         }
         return redirect('/admin/login')
-            ->withInput($request->only('email', 'remember'))
+            ->withInput($request->only('username', 'remember'))
             ->withErrors([
-                'email' => 'Incorrect email address or password',
+                'username' => 'Incorrect username or password',
             ]);
+    }
+
+    /**
+     * attemptByUsername
+     *
+     * Skipped when the username column is not migrated yet, so a deploy that
+     * lands before the migration keeps email login working instead of erroring.
+     *
+     * @param  string $login
+     * @param  string $password
+     * @param  bool $remember
+     * @return bool
+     */
+    private function attemptByUsername($login, $password, $remember)
+    {
+        static $hasUsernameColumn = null;
+
+        if ($hasUsernameColumn === null) {
+            $hasUsernameColumn = Schema::hasColumn('users', 'username');
+        }
+
+        if (!$hasUsernameColumn) {
+            return false;
+        }
+
+        return auth()->attempt(array('username' => $login, 'password' => $password), $remember);
     }
 
     /**
@@ -65,6 +99,11 @@ class LoginController extends Controller
      */
     public function logout(Request $request)
     {
+        // Page unlocks must not survive the session that earned them.
+        if (auth()->check() && pageAccessTablesReady()) {
+            pageAccessSessionManager()->clearForUser(auth()->id());
+        }
+
         Auth::logout();
 
         return redirect('/admin/login');

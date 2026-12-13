@@ -30,13 +30,16 @@
                 <!-- Summary Cards -->
                 <div class="row mb-4">
                     @php
-                        $totalStockValue = \App\Models\Product::all()->sum(function($product) {
-                            return $product->stock_value;
-                        });
+                        // Valued at buying price — see Product::getStockValueAttribute().
+                        $totalStockValue = \App\Models\Product::query()
+                            ->select('id', 'stock', 'buying_price', 'is_weight_based', 'kg_per_barrel')
+                            ->get()
+                            ->sum(function($product) {
+                                return $product->stock_value;
+                            });
                         $totalProducts = \App\Models\Product::count();
-                        $totalStockQuantity = \App\Models\Product::sum('stock');
                     @endphp
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <div class="card bg-success text-white">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
@@ -51,7 +54,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <div class="card bg-info text-white">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between">
@@ -61,21 +64,6 @@
                                     </div>
                                     <div class="align-self-center">
                                         <i class="mdi mdi-package-variant fa-2x"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="card bg-primary text-white">
-                            <div class="card-body">
-                                <div class="d-flex justify-content-between">
-                                    <div>
-                                        <h6 class="text-white mb-2">{{ __('custom.total_stock_quantity') }}</h6>
-                                        <h3 class="text-white mb-0">{{ number_format($totalStockQuantity) }}</h3>
-                                    </div>
-                                    <div class="align-self-center">
-                                        <i class="mdi mdi-archive fa-2x"></i>
                                     </div>
                                 </div>
                             </div>

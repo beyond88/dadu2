@@ -13,6 +13,7 @@ use App\Services\Payments\PaypalService;
 use App\Services\Payments\StripeService;
 use App\Services\Product\ProductService;
 use App\Services\Utils\FileUploadService;
+use App\Services\PageAccess\PageAccessSessionManager;
 use Illuminate\Pagination\Paginator;
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +37,11 @@ class AppServiceProvider extends ServiceProvider
         });
         $this->app->singleton(PaypalService::class, function ($app) {
             return new PaypalService();
+        });
+
+        // Singleton so the page-protection lookup is resolved once per request.
+        $this->app->singleton(PageAccessSessionManager::class, function ($app) {
+            return new PageAccessSessionManager();
         });
 
         // Every DataTable list renders its action column right after the serial

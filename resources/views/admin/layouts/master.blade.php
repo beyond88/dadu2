@@ -15,6 +15,7 @@
             @yield('content')
         </div>
         @include('admin.layouts.modals.invoice_payment')
+        @include('admin.layouts.modals.page_password')
 {{--        @include('admin.layouts.modals.stock_update')--}}
         @include('admin.layouts.partials._footer')
         @include('admin.layouts.partials2._footer-script')
@@ -43,6 +44,7 @@
                 </div>
             </div>
             @include('admin.layouts.modals.invoice_payment')
+            @include('admin.layouts.modals.page_password')
         </div>
         @include('admin.layouts.partials._footer')
         @include('admin.layouts.partials._footer-script')

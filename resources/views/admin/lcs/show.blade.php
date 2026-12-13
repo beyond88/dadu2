@@ -4,7 +4,7 @@
     <div class="page-title-box">
         <div class="row align-items-center">
             <div class="col-sm-6">
-                <h4 class="page-title">{{ __('custom.lc_details') }}</h4>
+                <h4 class="page-title">{{ $lc->name }}</h4>
                 <ol class="breadcrumb">
                     <li class="breadcrumb-item"><a href="{{ route('admin.dashboard') }}">{{ __('custom.dashboard') }}</a></li>
                     <li class="breadcrumb-item"><a href="{{ route('admin.lcs.index') }}">{{ __('custom.lcs') }}</a></li>
@@ -36,7 +36,7 @@
                             <thead class="thead-light">
                                 <tr>
                                     <th>#</th>
-                                    <th>{{ __('custom.lc_name') }}</th>
+                                    <th>{{ __('custom.lc_item_name') }}</th>
                                     <th class="text-right">{{ __('custom.price_usd') }}</th>
                                 </tr>
                             </thead>

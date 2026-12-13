@@ -57,9 +57,15 @@ class WarehouseStockHistoryDatatable extends DataTable
             ->addColumn('product_id', function ($item) {
                 return $item->product->name;
             })
-           ->addColumn('quantity', function ($item) {
-            return $item->quantity . ' ' . (optional($item->product?->weight_unit)->name ?? '');
-        })
+            // Weight based products are stocked in barrels but counted in kg, so
+            // both quantity columns go through the shared display helper. Plain
+            // text here — this table's rows also feed the CSV/PDF exports.
+            ->addColumn('quantity', function ($item) {
+                return stockQuantityDisplay($item->product, $item->quantity, true);
+            })
+            ->addColumn('stock_after', function ($item) {
+                return stockQuantityDisplay($item->product, $item->stock_after, true);
+            })
 
             //            ->addColumn('warehouse_id', function ($item) {
             //                return $item->warehouse->name;
@@ -93,10 +99,14 @@ class WarehouseStockHistoryDatatable extends DataTable
      */
     public function query(ProductStockHistory $model)
     {
-        return $model->with(['product', 'warehouse'])
+        // Ordering by id as well as date keeps rows written in the same second
+        // (a transfer's OUT and IN) stable, which the running balance relies on.
+        return $model->with(['product.weight_unit', 'warehouse'])
             ->where('warehouse_id', $this->id)
-            ->select(['*'])
-            ->latest()
+            ->select(['product_stock_histories.*'])
+            ->withStockAfter()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->newQuery();
     }
 
@@ -143,6 +153,9 @@ class WarehouseStockHistoryDatatable extends DataTable
             Column::make('type', 'type')->title(__('custom.type')),
             Column::make('action_from', 'action_from')->title(__('custom.action_from')),
             Column::make('quantity', 'quantity')->title(__('custom.quantity')),
+            // Computed in SQL, so there is no real column to search or sort on.
+            Column::make('stock_after', 'stock_after')->title(__('custom.stock_after'))
+                ->searchable(false)->orderable(false),
             Column::make('note', 'note')->title(__('custom.note')),
             Column::make('created_at', 'created_at')->title(__('custom.created_at')),
             Column::make('created_by', 'created_by')->title(__('custom.created_by')),

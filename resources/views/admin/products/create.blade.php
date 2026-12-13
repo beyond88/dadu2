@@ -276,7 +276,7 @@
                                 <label for="">{{ __('custom.buying_price') }}({{ currencySymbol() }})
                                     <small class="text-muted barrel-only" style="{{ old('is_weight_based', 1) ? '' : 'display:none;' }}">{{ __('custom.per_kg') }}</small>
                                     <span class="error">*</span></label>
-                                <input type="number" name="buying_price" class="form-control"
+                                <input type="number" name="buying_price" id="buying_price" class="form-control"
                                     value="{{ old('buying_price') }}" step="any" min="0" required>
                                 @error('buying_price')
                                     <p class="error">{{ $message }}</p>
@@ -289,6 +289,15 @@
                                     <span class="error">*</span></label>
                                 <input type="number" name="selling_price_per_kg" id="selling_price_per_kg"
                                     class="form-control" value="{{ old('selling_price_per_kg') }}" step="any" min="0">
+                            </div>
+
+                            {{-- Display only (no name attribute, never submitted): buying price x kg per
+                                 barrel. Sits ahead of the total selling price so the two totals line up
+                                 as left/right columns. --}}
+                            <div class="form-group col-sm-6 barrel-only" style="{{ old('is_weight_based', 1) ? '' : 'display:none;' }}">
+                                <label for="total_buying_price">{{ __('custom.total_buying_price') }}({{ currencySymbol() }})</label>
+                                <input type="number" id="total_buying_price" class="form-control" value=""
+                                    step="any" readonly tabindex="-1">
                             </div>
 
                             <div class="form-group col-sm-6">
@@ -664,6 +673,14 @@ $(document).ready(function () {
         } else {
             $('#price').prop('readonly', false);
         }
+        recalcTotalBuyingPrice();
+    }
+
+    // Read-only companion to the locked Selling Price: buying price x kg per barrel.
+    function recalcTotalBuyingPrice() {
+        var perKg = parseFloat($('#buying_price').val()) || 0;
+        var kg    = parseFloat($('#kg_per_barrel').val()) || 0;
+        $('#total_buying_price').val(perKg && kg ? +(perKg * kg).toFixed(4) : '');
     }
 
     function toggleBarrelFields() {
@@ -682,6 +699,7 @@ $(document).ready(function () {
     }
     $('#is_weight_based').on('change', toggleBarrelFields);
     $('#selling_price_per_kg, #kg_per_barrel').on('input', recalcSellingPrice);
+    $('#buying_price').on('input', recalcTotalBuyingPrice);
     toggleBarrelFields();
 
     let lastClicked = null; // track last clicked checkbox

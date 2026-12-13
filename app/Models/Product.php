@@ -222,16 +222,23 @@ class Product extends Model
     }
 
     /**
-     * stockValue
+     * What the stock on hand cost to buy — not what it would sell for.
+     *
+     * Valued at buying_price. This used to run off average_cost, which falls
+     * back to the *selling* price when a product has no purchase receives, and
+     * that quietly inflated the products page total.
+     *
+     * `stock` counts barrels for sold-by-weight products while buying_price is
+     * stored per kg, so the per-barrel accessor does that conversion. A product
+     * with no buying price is worth 0 here rather than being valued at retail.
      *
      * @return float
      */
     public function getStockValueAttribute()
     {
-        $averageCost = $this->average_cost;
         $currentQuantity = $this->stock ?? $this->allStock->sum('quantity');
 
-        return $averageCost * $currentQuantity;
+        return (float) ($this->buying_price_per_barrel ?? 0) * (float) $currentQuantity;
     }
 
     /**

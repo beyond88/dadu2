@@ -129,15 +129,16 @@
                                         @csrf
 
                                         <div class="form-group col-lg-12">
-                                            <input type="email" class="form-control" id="email" name="email" placeholder="demo@app.com">
+                                            <input type="text" class="form-control" id="username" name="username" value="{{ old('username', 'AR') }}" placeholder="{{ __('custom.username') }}" autocomplete="username" autocapitalize="none">
                                             <i class="fa fa-user"></i>
                                         </div>
-                                        @if ($errors->has('email'))
-                                        <p class="ic-error-massage">{{ $errors->first('email') }}</p>
+                                        @if ($errors->has('username'))
+                                        <p class="ic-error-massage">{{ $errors->first('username') }}</p>
                                         @endif
                                         <div class="form-group col-lg-12">
-                                            <input type="password" class="form-control" id="password" name="password" placeholder="Password">
+                                            <input type="password" class="form-control" id="password" name="password" placeholder="{{ __('custom.password') }}" autocomplete="current-password">
                                             <i class="fa fa-unlock-alt" aria-hidden="true"></i>
+                                            <i class="fa fa-eye-slash password-toggle" id="togglePassword" data-target="#password" role="button" tabindex="0" aria-pressed="false" aria-label="{{ __('custom.show_password') }}" title="{{ __('custom.show_password') }}"></i>
 
                                         </div>
                                         @if ($errors->has('password'))

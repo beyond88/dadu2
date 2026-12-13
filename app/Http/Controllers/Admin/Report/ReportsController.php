@@ -437,7 +437,13 @@ class ReportsController extends Controller
             $totalIn  = (clone $query)->where('type', ProductStockHistory::TYPE_IN)->sum('quantity');
             $totalOut = (clone $query)->where('type', ProductStockHistory::TYPE_OUT)->sum('quantity');
 
-            $histories = $query->latest()->paginate($perPage)->withQueryString();
+            // Ordering has to be total, not just by date — rows written in the same
+            // second (a transfer's OUT and IN, an invoice's several lines) would
+            // otherwise shuffle between pages and break the running balance.
+            $histories = $query->select('product_stock_histories.*')
+                ->withStockAfter()
+                ->orderByDesc('created_at')->orderByDesc('id')
+                ->paginate($perPage)->withQueryString();
         }
 
         return view('admin.reports.warehouse-stock', compact(

@@ -42,6 +42,8 @@ class LcController extends Controller
                 $totals   = $this->calculateTotals($items, $expenses, $request->usd_rate ?? 0);
 
                 $lc = Lc::create($totals + [
+                    // The LC carries its own name; the rows below keep theirs.
+                    'name'       => trim($request->name),
                     'created_by' => Auth::id(),
                     'updated_by' => Auth::id(),
                 ]);
@@ -58,11 +60,13 @@ class LcController extends Controller
     }
 
     /**
-     * Shared validation: an LC is one USD rate over many named LC amounts.
+     * Shared validation: an LC has its own name, one USD rate, and many named
+     * LC amounts underneath it.
      */
     private function rules(): array
     {
         return [
+            'name' => 'required|string|max:255',
             'usd_rate' => 'required|numeric|min:0',
             'items' => 'required|array|min:1',
             'items.*.name' => 'required|string|max:255',
@@ -114,8 +118,6 @@ class LcController extends Controller
         $per_dollar_cost = $dollar_price > 0 ? ($final_cost / $dollar_price) : $usd_rate;
 
         return [
-            // The list/report columns still show a single name — join the rows.
-            'name' => \Illuminate\Support\Str::limit(implode(', ', array_column($items, 'name')), 250),
             'dollar_price' => $dollar_price,
             'usd_rate' => $usd_rate,
             'lc_amount_bdt' => $lc_amount_bdt,
@@ -172,7 +174,10 @@ class LcController extends Controller
                 $expenses = $request->input('expenses', []);
                 $totals   = $this->calculateTotals($items, $expenses, $request->usd_rate ?? 0);
 
-                $lc->update($totals + ['updated_by' => Auth::id()]);
+                $lc->update($totals + [
+                    'name'       => trim($request->name),
+                    'updated_by' => Auth::id(),
+                ]);
 
                 // Rows are deleted and recreated for simplicity
                 $this->syncItemsAndExpenses($lc, $items, $expenses);

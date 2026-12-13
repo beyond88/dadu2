@@ -87,6 +87,7 @@
                                         <th>{{ __('custom.type') }}</th>
                                         <th>{{ __('custom.action_from') }}</th>
                                         <th>{{ __('custom.quantity') }}</th>
+                                        <th>{{ __('custom.stock_after') }}</th>
                                         <th style="width:220px;">{{ __('custom.note') }}</th>
                                         <th>{{ __('custom.created_at') }}</th>
                                         <th>{{ __('custom.created_by') }}</th>
@@ -103,7 +104,13 @@
                                             <td>{{ optional($history->product)->name }}</td>
                                             <td>{{ $history->type == \App\Models\ProductStockHistory::TYPE_IN ? 'In' : 'Out' }}</td>
                                             <td>{!! stockHistoryActionBadge($history, true) !!}</td>
-                                            <td>{{ $history->quantity }} {{ optional(optional($history->product)->weight_unit)->name ?? '' }}</td>
+                                            {{-- Weight based products are stocked in barrels but counted in kg,
+                                                 so both columns go through the shared display helper. --}}
+                                            <td>{!! stockQuantityDisplay($history->product, $history->quantity) !!}</td>
+                                            <td>
+                                                {{-- Warehouse stock of this product once this movement was applied. --}}
+                                                <strong>{!! stockQuantityDisplay($history->product, $history->stock_after) !!}</strong>
+                                            </td>
                                             @php
                                                 $note      = $history->note ?? '';
                                                 $noteLimit = 60;
@@ -126,7 +133,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="{{ $allWarehouses ? 9 : 8 }}" class="text-center">{{ __('custom.no_data_found') }}</td>
+                                            <td colspan="{{ $allWarehouses ? 10 : 9 }}" class="text-center">{{ __('custom.no_data_found') }}</td>
                                         </tr>
                                     @endforelse
                                     </tbody>
@@ -135,7 +142,7 @@
                                         <tr>
                                             {{-- Totals are for the whole filtered range, not just this page --}}
                                             <td colspan="{{ $allWarehouses ? 5 : 4 }}" class="text-right"><strong>{{ __('custom.total') }} (In / Out):</strong></td>
-                                            <td colspan="4"><strong>{{ $totalIn }} / {{ $totalOut }}</strong></td>
+                                            <td colspan="5"><strong>{{ $totalIn }} / {{ $totalOut }}</strong></td>
                                         </tr>
                                         </tfoot>
                                     @endif

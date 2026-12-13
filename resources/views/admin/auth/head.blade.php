@@ -26,4 +26,23 @@
 
     @endif
 
+    /* Show/hide toggle sits on the right, mirroring the left icon slot */
+    .ic_main_form_inner .form_box .login_form .form-group i.password-toggle {
+        left: auto;
+        right: 32px;
+        cursor: pointer;
+        z-index: 2;
+    }
+
+    /* Keep typed text clear of the toggle */
+    .ic_main_form_inner .form_box .login_form .form-group input#password {
+        padding-right: 45px;
+    }
+
+    .ic_main_form_inner .form_box .login_form .form-group i.password-toggle:hover,
+    .ic_main_form_inner .form_box .login_form .form-group i.password-toggle:focus {
+        color: var(--primary-color);
+        outline: none;
+    }
+
 </style>

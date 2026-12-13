@@ -549,6 +549,11 @@
                                     <a href="{{ route('admin.system-settings.edit') }}">{{ __('custom.settings') }}</a>
                                 </li>
                             @endcan
+                            @if (auth()->check() && auth()->user()->hasRole('Super Admin'))
+                                <li>
+                                    <a href="{{ route('admin.page-password-settings.edit') }}">{{ __('custom.page_password_settings') }}</a>
+                                </li>
+                            @endif
                             <li>
                                 <a href="{{ route('admin.countries.index') }}">{{__('custom.country')}}</a>
                             </li>

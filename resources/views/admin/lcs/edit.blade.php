@@ -23,27 +23,33 @@
                     <div class="card-body">
                         <h4 class="mt-0 header-title mb-2">{{ __('custom.lc_information') }}</h4>
 
-                        {{-- One USD rate applies to every LC row below --}}
-                        <div class="row justify-content-end">
-                            <div class="col-12 col-md-6">
-                                <div class="ic-entry-wrap mb-3">
-                                    <div class="form-row justify-content-end">
-                                        <div class="form-group col-12 col-md-6">
-                                            <label for="usd_rate">{{ __('custom.usd_rate') }} <span class="text-danger">*</span></label>
-                                            <input type="number" step="0.01" min="0" class="form-control form-control-sm text-right calc-input @error('usd_rate') is-invalid @enderror"
-                                                   id="usd_rate" name="usd_rate" value="{{ old('usd_rate', $lc->usd_rate) }}" required autofocus>
-                                            @error('usd_rate')
-                                                <span class="invalid-feedback">{{ $message }}</span>
-                                            @enderror
-                                        </div>
-                                    </div>
+                        {{-- The LC's own name, plus the one USD rate that applies
+                             to every LC row below --}}
+                        <div class="ic-entry-wrap mb-3">
+                            <div class="form-row">
+                                <div class="form-group col-12 col-md-8">
+                                    <label for="lc_name">{{ __('custom.lc_name') }} <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control form-control-sm @error('name') is-invalid @enderror"
+                                           id="lc_name" name="name" value="{{ old('name', $lc->name) }}" maxlength="255"
+                                           placeholder="{{ __('custom.lc_name') }}" required autofocus>
+                                    @error('name')
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                                <div class="form-group col-12 col-md-4">
+                                    <label for="usd_rate">{{ __('custom.usd_rate') }} <span class="text-danger">*</span></label>
+                                    <input type="number" step="0.01" min="0" class="form-control form-control-sm text-right calc-input @error('usd_rate') is-invalid @enderror"
+                                           id="usd_rate" name="usd_rate" value="{{ old('usd_rate', $lc->usd_rate) }}" required>
+                                    @error('usd_rate')
+                                        <span class="invalid-feedback">{{ $message }}</span>
+                                    @enderror
                                 </div>
                             </div>
                         </div>
 
                         {{-- LC rows: name + price ($), repeatable like the expenses below --}}
                         <div class="form-row d-none d-md-flex">
-                            <div class="col-md-7"><label class="mb-1">{{ __('custom.lc_name') }}</label></div>
+                            <div class="col-md-7"><label class="mb-1">{{ __('custom.lc_item_name') }}</label></div>
                             <div class="col-md-4"><label class="mb-1">{{ __('custom.price_usd') }}</label></div>
                             <div class="col-md-1"></div>
                         </div>
@@ -59,7 +65,7 @@
                             @foreach($oldItems as $index => $item)
                                 <div class="form-row lc-row">
                                     <div class="form-group col-12 col-md-7">
-                                        <input type="text" name="items[{{ $index }}][name]" value="{{ $item['name'] ?? '' }}" class="form-control form-control-sm" placeholder="{{ __('custom.lc_name') }}">
+                                        <input type="text" name="items[{{ $index }}][name]" value="{{ $item['name'] ?? '' }}" class="form-control form-control-sm" placeholder="{{ __('custom.lc_item_name') }}">
                                     </div>
                                     <div class="form-group col-8 col-md-4">
                                         <input type="number" step="0.01" min="0" name="items[{{ $index }}][dollar_price]" value="{{ $item['dollar_price'] ?? '' }}" class="form-control form-control-sm text-right calc-input lc-price" placeholder="{{ __('custom.price_usd') }}">
@@ -215,7 +221,7 @@
                 const html = `
                     <div class="form-row lc-row">
                         <div class="form-group col-12 col-md-7">
-                            <input type="text" name="items[${lcIndex}][name]" class="form-control form-control-sm" placeholder="{{ __('custom.lc_name') }}">
+                            <input type="text" name="items[${lcIndex}][name]" class="form-control form-control-sm" placeholder="{{ __('custom.lc_item_name') }}">
                         </div>
                         <div class="form-group col-8 col-md-4">
                             <input type="number" step="0.01" min="0" name="items[${lcIndex}][dollar_price]" class="form-control form-control-sm text-right calc-input lc-price" placeholder="{{ __('custom.price_usd') }}">
